@@ -1,33 +1,57 @@
 import { NextResponse } from "next/server";
-import { connectDB } from "@/lib/db";
+import bcrypt from "bcryptjs";
 import User from "@/models/User";
-import { promises as fs } from "fs";
+import { connectDB } from "@/lib/mongodb";
+import { writeFileSync, mkdirSync, existsSync } from "fs";
 
-export async function GET() {
+export async function POST(req: Request) {
+  try {
+    await connectDB();
+    const { name, email, password } = await req.json();
+
+    const existingUser = await User.findOne({ email });
+    if (existingUser)
+      return NextResponse.json({ error: "Email already registered" }, { status: 400 });
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const user = await User.create({ name, email, password: hashedPassword });
+
+    return NextResponse.json({ message: "User created", user });
+  } catch (error: any) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}
+
+export async function GET(req: Request) {
   await connectDB();
-  const user = await User.findOne(); // Replace with user auth later
-  return NextResponse.json({ user });
+  const { searchParams } = new URL(req.url);
+  const email = searchParams.get("email");
+  const user = await User.findOne({ email });
+  return NextResponse.json(user);
 }
 
 export async function PATCH(req: Request) {
-  await connectDB();
-  const formData = await req.formData();
-  const file = formData.get("file") as File;
+  try {
+    await connectDB();
 
-  if (!file) {
-    return NextResponse.json({ error: "No file uploaded" }, { status: 400 });
+    const formData = await req.formData();
+    const email = formData.get("email") as string;
+    const file = formData.get("file") as File;
+
+    const buffer = Buffer.from(await file.arrayBuffer());
+    const fileName = `${Date.now()}_${file.name}`;
+
+    if (!existsSync("public/uploads")) mkdirSync("public/uploads");
+    writeFileSync(`public/uploads/${fileName}`, buffer);
+
+    const updated = await User.findOneAndUpdate(
+      { email },
+      { profilePic: `/uploads/${fileName}` },
+      { new: true }
+    );
+
+    return NextResponse.json(updated);
+  } catch (error: any) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
   }
-
-  // Convert file to base64
-  const buffer = Buffer.from(await file.arrayBuffer());
-  const base64Image = `data:${file.type};base64,${buffer.toString("base64")}`;
-
-  // Update profilePic field
-  const user = await User.findOneAndUpdate(
-    {},
-    { profilePic: base64Image },
-    { new: true }
-  );
-
-  return NextResponse.json({ user });
 }

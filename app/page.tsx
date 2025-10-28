@@ -1,95 +1,80 @@
 "use client";
-
-import { useState, FormEvent } from "react";
-import axios, { AxiosError } from "axios";
-import { Zap } from "lucide-react";
-
-const BackgroundAnimation = () => (
-  <div className="absolute inset-0 z-0 overflow-hidden">
-    <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-cyan-500 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-blob"></div>
-    <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-indigo-500 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-blob animation-delay-2000"></div>
-  </div>
-);
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { motion } from "framer-motion";
 
 export default function LoginPage() {
-  const [email, setEmail] = useState<string>("");
-  const [password, setPassword] = useState<string>("");
-  const [error, setError] = useState<string>("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const router = useRouter();
 
-  const handleLogin = async (e: FormEvent<HTMLFormElement>) => {
+  const handleLogin = async (e: any) => {
     e.preventDefault();
-    setError("");
 
-    try {
-      const res = await axios.post("/api/auth/login", { email, password });
-      if (res.status === 200) {
-        alert("Login successful!");
-        window.location.href = "/profile";
-      }
-    } catch (err: unknown) {
-      // ✅ Properly narrow down error type
-      if (axios.isAxiosError(err)) {
-        setError(err.response?.data?.error || "Login failed");
-      } else {
-        setError("Unexpected error occurred");
-      }
+    const res = await fetch("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    });
+
+    const data = await res.json();
+
+    if (res.ok) {
+      localStorage.setItem("user", JSON.stringify(data.user));
+      router.push("/profile");
+    } else {
+      alert(data.error || "Invalid credentials. Please try again.");
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-950 text-white p-4 relative overflow-hidden">
-      <BackgroundAnimation />
+    <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-blue-100 via-white to-purple-100">
+      <motion.div
+        initial={{ opacity: 0, y: 40 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5 }}
+        className="bg-white shadow-xl rounded-2xl p-8 w-80"
+      >
+        <h1 className="text-3xl font-bold text-center mb-6 text-blue-700">
+          Welcome Back 👋
+        </h1>
 
-      <div className="z-10 bg-gray-900/90 backdrop-blur-sm p-8 md:p-12 rounded-xl shadow-2xl w-full max-w-md border border-gray-800 transition-all duration-500 hover:shadow-cyan-500/30">
-        <div className="flex flex-col items-center mb-10">
-          <Zap className="w-10 h-10 text-cyan-500 mb-4 animate-pulse" />
-          <h1 className="text-4xl font-extrabold text-white tracking-tight">
-            System Access
-          </h1>
-          <p className="text-gray-400 mt-2">Log in to your developer console</p>
-        </div>
-
-        <form onSubmit={handleLogin} className="flex flex-col space-y-6">
+        <form onSubmit={handleLogin} className="flex flex-col gap-4">
           <input
             type="email"
             placeholder="Email Address"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
-            className="w-full p-3 rounded-lg bg-gray-800 text-white placeholder-gray-500 border border-gray-700 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition duration-200 shadow-inner outline-none"
+            className="border rounded-lg p-2 text-black placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-400"
           />
+
           <input
             type="password"
-            placeholder="Secure Password"
+            placeholder="Password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
-            className="w-full p-3 rounded-lg bg-gray-800 text-white placeholder-gray-500 border border-gray-700 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition duration-200 shadow-inner outline-none"
+            className="border rounded-lg p-2 text-black placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-400"
           />
-          <button
+
+          <motion.button
+            whileTap={{ scale: 0.97 }}
+            whileHover={{ scale: 1.05 }}
             type="submit"
-            className="w-full py-3 mt-4 text-lg font-semibold rounded-lg bg-cyan-600 text-white hover:bg-cyan-500 transition duration-300 transform hover:scale-[1.01] shadow-lg shadow-cyan-500/40 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:ring-offset-2 focus:ring-offset-gray-900 active:bg-cyan-700"
+            className="bg-blue-600 text-white rounded-lg p-2 mt-2 hover:bg-blue-700 transition-all"
           >
-            Authenticate Access
-          </button>
+            Login
+          </motion.button>
         </form>
 
-        {error && (
-          <p className="text-red-500 text-sm mt-4 text-center border border-red-500/50 bg-red-900/30 p-2 rounded-md">
-            {error}
-          </p>
-        )}
-
-        <p className="mt-8 text-center text-gray-400">
+        <p className="text-center mt-4 text-sm text-gray-600">
           Don’t have an account?{" "}
-          <a
-            href="/signup"
-            className="font-medium text-cyan-500 hover:text-cyan-400 transition duration-200 hover:underline"
-          >
-            Register Now
+          <a href="/signup" className="text-blue-600 hover:underline">
+            Sign up
           </a>
         </p>
-      </div>
+      </motion.div>
     </div>
   );
 }
